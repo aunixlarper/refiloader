@@ -1,6 +1,6 @@
 # refiloader
 
-Minimal UEFI bootloader written in Rust, built directly for `UEFI` with no default boot entry and no hidden timeout.
+Minimal UEFI bootloader written in Rust, with no default boot entry and no hidden timeout.
 
 ## Design
 
