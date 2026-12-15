@@ -1,26 +1,6 @@
 # refiloader
 
-```text
-refiloader
-Version 0.1.0
-
-BIOS Version: EDK II (rev 0x10000)
-
-Press M to show a menu if it is configured.
-If it is not configured, please type the name of your
-entry that you configured on /boot/refi/menu/nameofentry.conf
-on the command line. You can list entries with list command.
-
-refi:                                     ██ refiloader ████████████████████
-                                          █ Select entry (Up/Down/Enter)   █
-                                          █ Fedora Linux [fedora]          █
-                                          █ NixOS [nix]                    █
-                                          ██████████████████████████████████
-
-\EFI\BOOT\BOOTX64.EFI
-```
-
-Minimal `#![no_std]` UEFI bootloader written in Rust (`edition = "2024"`), built directly for `x86_64-unknown-uefi` with no default boot entry and no hidden timeout.
+Minimal UEFI bootloader written in Rust, built directly for `UEFI` with no default boot entry and no hidden timeout.
 
 ## Design
 
