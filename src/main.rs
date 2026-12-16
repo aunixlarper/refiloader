@@ -4,6 +4,7 @@
 extern crate alloc;
 
 mod config;
+mod linux;
 
 use alloc::format;
 use alloc::string::{String, ToString};
@@ -325,6 +326,7 @@ fn main() -> Status {
                 let c = char::from(ch);
                 if cfg.menu && input.is_empty() && (c == 'm' || c == 'M') {
                     if let Some(idx) = show_menu(&entries, cfg.menucolor, &efi_path) {
+                        launch_entry(&entries[idx], &efi_path);
                         let chosen = &entries[idx];
                         system::with_stdout(|stdout| {
                             let _ = stdout.clear();
@@ -383,4 +385,19 @@ fn main() -> Status {
     }
 
     Status::SUCCESS
+}
+
+fn launch_entry(chosen: &LoadedEntry, efi_path: &str) {
+    system::with_stdout(|stdout| {
+        let _ = stdout.clear();
+        let _ = writeln!(stdout, "Booting {}...", chosen.display_name());
+    });
+    draw_footer(efi_path);
+
+    if let Err(err) = linux::boot_linux_entry(&chosen.entry) {
+        system::with_stdout(|stdout| {
+            let _ = writeln!(stdout, "Boot error: {err}");
+        });
+        draw_footer(efi_path);
+    }
 }
