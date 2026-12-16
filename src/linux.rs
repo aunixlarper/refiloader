@@ -63,7 +63,7 @@ fn read_volume_file(uefi_path: &str) -> Result<Vec<u8>, &'static str> {
     fs.read(&path).map_err(|_| "file not found on volume")
 }
 
-fn register_initrd(initrd_bytes: &[u8]) -> Result<Handle, &'static str> {
+fn register_initrd(initrd_bytes: &[u8]) -> Result<(Handle, Vec<u8>), &'static str> {
     let mut dp_buf = Vec::new();
     let dp = DevicePathBuilder::with_vec(&mut dp_buf)
         .push(&build::media::Vendor {
@@ -102,7 +102,7 @@ fn register_initrd(initrd_bytes: &[u8]) -> Result<Handle, &'static str> {
         .map_err(|_| "failed to install LoadFile2 protocol")?;
     }
 
-    Ok(handle)
+    Ok((handle, dp_buf))
 }
 
 pub fn boot_linux_entry(entry: &BootEntry) -> Result<(), &'static str> {
