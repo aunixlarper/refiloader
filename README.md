@@ -26,10 +26,10 @@ load mycustomconfigofmenu.conf is false
 
 | Directive | Values | Notes |
 | --- | --- | --- |
-| `menu is <bool>` | `true` \| `false` | Enables or disables the `M` menu shortcut. |
-| `keepcli is <bool>` | `true` \| `false` | Keeps the `refi:` prompt active even when `menu is true`. |
+| `menu is <val>` | `true` \| `false` | Enables or disables the `M` menu shortcut. |
+| `keepcli is <val>` | `true` \| `false` | Keeps the `refi:` prompt active even when `menu is true`. |
 | `menucolor is <color>` | `red` (default), `black`, `blue`, `green`, `cyan`, `magenta`, `brown`, `lightgray` | Sets the menu interior background color. |
-| `load <path> is <bool>` | `true` \| `false` | Enables or ignores an entry directory or `.conf` file. Relative paths resolve under `\refi\`. |
+| `load <path> is <val>` | `true` \| `false` | Enables or ignores an entry directory or `.conf` file. Relative paths resolve under `\refi\`. |
 
 ### Boot entries (`/boot/refi/menu/<name>.conf`)
 
