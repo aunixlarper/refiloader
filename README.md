@@ -34,7 +34,7 @@ load mycustomconfigofmenu.conf is false
 ### Boot entries (`/boot/refi/menu/<name>.conf`)
 
 ```ini
-title is Altus Linux
+title is Arch Linux
 kernel is /vmlinuz-linux
 initrd is /initramfs-linux.img
 cmdline is root=UUID=0000-0000 rw
