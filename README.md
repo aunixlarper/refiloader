@@ -56,7 +56,7 @@ The compiled UEFI binary is placed at `target/x86_64-unknown-uefi/release/refilo
 - [x] `rload.conf` and `menu/*.conf` parser (`<key> is <value>`)
 - [x] Interactive `refi:` prompt (`list` and entry lookup by name)
 - [x] Configurable vertical menu (`M`, `Up`/`Down`, `Enter`, `Esc`)
-- [ ] Linux EFI stub handoff (`kernel`, `initrd`, `cmdline`)
+- [x] Linux EFI stub handoff (`kernel`, `initrd`, `cmdline`, only for graphic menu for now)
 
 ## License
 
