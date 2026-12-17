@@ -4,6 +4,7 @@
 extern crate alloc;
 
 mod config;
+mod editor;
 mod linux;
 
 use alloc::format;
@@ -60,6 +61,7 @@ fn push_entry_file(
     if let Ok(text) = fs.read_to_string(&path) {
         out.push(LoadedEntry {
             id,
+            file_path: full_path.to_string(),
             entry: parse_entry_conf(&text),
         });
     }
@@ -131,7 +133,7 @@ fn current_efi_path() -> String {
         .unwrap_or_else(|_| String::from("(unknown .efi path)"))
 }
 
-fn read_key() -> Key {
+pub fn read_key() -> Key {
     loop {
         if let Ok(Some(key)) = system::with_stdin(|stdin| stdin.read_key()) {
             return key;
@@ -151,6 +153,42 @@ fn draw_footer(efi_path: &str) {
         }
         let _ = stdout.set_cursor_position(saved.0, saved.1);
     });
+}
+
+fn draw_main_screen(cfg: &GlobalConfig, efi_path: &str) {
+    let cli_active = !cfg.menu || cfg.keepcli;
+    system::with_stdout(|stdout| {
+        let _ = stdout.set_color(Color::LightGray, Color::Black);
+        let _ = stdout.clear();
+        let _ = writeln!(stdout, "refiloader");
+        let _ = writeln!(stdout, "Version {}", env!("CARGO_PKG_VERSION"));
+        let _ = writeln!(stdout);
+        let _ = writeln!(
+            stdout,
+            "BIOS Version: {} (rev 0x{:x})",
+            system::firmware_vendor(),
+            system::firmware_revision()
+        );
+        let _ = writeln!(stdout);
+        let _ = writeln!(stdout, "Press M to show a menu if it is configured.");
+        let _ = writeln!(
+            stdout,
+            "If it is not configured, please type the name of your"
+        );
+        let _ = writeln!(
+            stdout,
+            "entry that you configured on /boot/refi/menu/nameofentry.conf"
+        );
+        let _ = writeln!(
+            stdout,
+            "on the command line. You can list entries with list command."
+        );
+        let _ = writeln!(stdout);
+        if cli_active {
+            let _ = write!(stdout, "refi: ");
+        }
+    });
+    draw_footer(efi_path);
 }
 
 fn uefi_bg_color(color: MenuColor) -> Color {
@@ -278,66 +316,43 @@ fn show_menu(entries: &[LoadedEntry], menu_color: MenuColor, efi_path: &str) -> 
     }
 }
 
+fn resolve_edit_path(target: &str, entries: &[LoadedEntry]) -> Option<String> {
+    let name = target.trim();
+    if name.is_empty() {
+        return None;
+    }
+    if name.eq_ignore_ascii_case("rload") || name.eq_ignore_ascii_case("rload.conf") {
+        return Some(String::from("\\refi\\rload.conf"));
+    }
+    if let Some(found) = entries.iter().find(|e| e.id.eq_ignore_ascii_case(name)) {
+        return Some(found.file_path.clone());
+    }
+    if name.starts_with('/') || name.starts_with('\\') {
+        return Some(config::normalize_uefi_path(name));
+    }
+    let with_ext = if name.to_ascii_lowercase().ends_with(".conf") {
+        format!("\\refi\\menu\\{name}")
+    } else {
+        format!("\\refi\\menu\\{name}.conf")
+    };
+    Some(with_ext)
+}
+
 #[entry]
 fn main() -> Status {
-    let cfg = read_global_config();
-    let entries = load_entries(&cfg);
+    let mut cfg = read_global_config();
+    let mut entries = load_entries(&cfg);
     let efi_path = current_efi_path();
-    let cli_active = !cfg.menu || cfg.keepcli;
-
-    system::with_stdout(|stdout| {
-        let _ = stdout.clear();
-        let _ = writeln!(stdout, "refiloader");
-        let _ = writeln!(stdout, "Version {}", env!("CARGO_PKG_VERSION"));
-        let _ = writeln!(stdout);
-        let _ = writeln!(
-            stdout,
-            "BIOS Version: {} (rev 0x{:x})",
-            system::firmware_vendor(),
-            system::firmware_revision()
-        );
-        let _ = writeln!(stdout);
-        let _ = writeln!(stdout, "Press M to show a menu if it is configured.");
-        let _ = writeln!(
-            stdout,
-            "If it is not configured, please type the name of your"
-        );
-        let _ = writeln!(
-            stdout,
-            "entry that you configured on /boot/refi/menu/nameofentry.conf"
-        );
-        let _ = writeln!(
-            stdout,
-            "on the command line. You can list entries with list command."
-        );
-        let _ = writeln!(stdout);
-        if cli_active {
-            let _ = write!(stdout, "refi: ");
-        }
-    });
-
-    draw_footer(&efi_path);
-
+    draw_main_screen(&cfg, &efi_path);
     let mut input = String::new();
-
     loop {
+        let cli_active = !cfg.menu || cfg.keepcli;
         match read_key() {
             Key::Printable(ch) => {
                 let c = char::from(ch);
                 if cfg.menu && input.is_empty() && (c == 'm' || c == 'M') {
                     if let Some(idx) = show_menu(&entries, cfg.menucolor, &efi_path) {
                         launch_entry(&entries[idx], &efi_path);
-                        let chosen = &entries[idx];
-                        system::with_stdout(|stdout| {
-                            let _ = stdout.clear();
-                            let _ = writeln!(
-                                stdout,
-                                "selected: {} ({})",
-                                chosen.display_name(),
-                                chosen.id
-                            );
-                        });
-                        draw_footer(&efi_path);
                     }
                     continue;
                 }
@@ -347,24 +362,47 @@ fn main() -> Status {
                 if c == '\r' || c == '\n' {
                     let cmd = input.trim().to_string();
                     input.clear();
+                    if let Some(rest) = cmd.strip_prefix("edit") {
+                        match resolve_edit_path(rest, &entries) {
+                            Some(target_path) => {
+                                editor::open_editor(&target_path);
+                                cfg = read_global_config();
+                                entries = load_entries(&cfg);
+                                draw_main_screen(&cfg, &efi_path);
+                            }
+                            None => {
+                                system::with_stdout(|stdout| {
+                                    let _ = writeln!(stdout);
+                                    let _ =
+                                        writeln!(stdout, "usage: edit <entry|rload|/path.conf>");
+                                    let _ = write!(stdout, "refi: ");
+                                });
+                                draw_footer(&efi_path);
+                            }
+                        }
+                        continue;
+                    }
+                    let chosen_idx = if cmd == "list" || cmd.is_empty() {
+                        None
+                    } else {
+                        entries.iter().position(|e| e.id.eq_ignore_ascii_case(&cmd))
+                    };
                     system::with_stdout(|stdout| {
                         let _ = writeln!(stdout);
                         if cmd == "list" {
                             for item in &entries {
                                 let _ = writeln!(stdout, "  {} - {}", item.id, item.display_name());
                             }
-                        } else if let Some(chosen) = entries.iter().find(|e| e.id == cmd) {
-                            let _ = writeln!(
-                                stdout,
-                                "selected: {} ({})",
-                                chosen.display_name(),
-                                chosen.id
-                            );
-                        } else if !cmd.is_empty() {
+                        } else if chosen_idx.is_none() && !cmd.is_empty() {
                             let _ = writeln!(stdout, "unknown entry: {cmd}");
                         }
-                        let _ = write!(stdout, "refi: ");
+                        if chosen_idx.is_none() {
+                            let _ = write!(stdout, "refi: ");
+                        }
                     });
+                    if let Some(idx) = chosen_idx {
+                        launch_entry(&entries[idx], &efi_path);
+                    }
                     draw_footer(&efi_path);
                 } else if c == '\x08' {
                     if input.pop().is_some() {
@@ -383,17 +421,14 @@ fn main() -> Status {
             _ => {}
         }
     }
-
     Status::SUCCESS
 }
-
 fn launch_entry(chosen: &LoadedEntry, efi_path: &str) {
     system::with_stdout(|stdout| {
         let _ = stdout.clear();
         let _ = writeln!(stdout, "Booting {}...", chosen.display_name());
     });
     draw_footer(efi_path);
-
     if let Err(err) = linux::boot_linux_entry(&chosen.entry) {
         system::with_stdout(|stdout| {
             let _ = writeln!(stdout, "Boot error: {err}");

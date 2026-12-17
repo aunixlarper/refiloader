@@ -94,6 +94,7 @@ pub struct BootEntry {
 #[derive(Debug, PartialEq, Eq)]
 pub struct LoadedEntry {
     pub id: String,
+    pub file_path: String,
     pub entry: BootEntry,
 }
 
