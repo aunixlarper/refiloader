@@ -50,7 +50,7 @@ cargo build --release
 
 The compiled UEFI binary is placed at `target/x86_64-unknown-uefi/release/refiloader.efi`. With `.cargo/config.toml` pointing `runner` to `./run-qemu.sh`, `cargo run --release` launches it directly in QEMU.
 
-## Status (`0.1.0`)
+## Status (`0.1.1`)
 
 - [x] UEFI text console UI, firmware header, and active `.efi` footer path
 - [x] `rload.conf` and `menu/*.conf` parser (`<key> is <value>`)
