@@ -1,4 +1,4 @@
-# refiloader
+# rust-EFI Loader
 
 Minimal UEFI bootloader written in Rust, with no default boot entry and no hidden timeout.
 
