@@ -1,0 +1,127 @@
+#!/usr/bin/env sh
+set -eu
+
+if [ "$(id -u)" -ne 0 ]; then echo "error: run refiinstall with sudo or as root" >&2; exit 1; fi
+
+ESP=""
+EFI_BIN=""
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --esp)
+            [ $# -ge 2 ] || { echo "error: --esp requires a path" >&2; exit 1; }
+            ESP="$2"
+            shift 2
+            ;;
+        --esp=*)
+            ESP="${1#--esp=}"
+            shift
+            ;;
+        -h|--help)
+            echo "usage: refiinstall --esp <mountpoint> [path/to/refiloader.efi]"
+            exit 0
+            ;;
+        *)
+            EFI_BIN="$1"
+            shift
+            ;;
+    esac
+done
+
+if [ -z "$ESP" ]; then
+    echo "error: missing required --esp <mountpoint> (e.g. /boot or /boot/efi)" >&2
+    exit 1
+fi
+
+if [ ! -d "$ESP" ]; then
+    echo "error: ESP directory '$ESP' does not exist" >&2
+    exit 1
+fi
+
+if [ -z "$EFI_BIN" ]; then
+    for candidate in \
+        "./target/x86_64-unknown-uefi/release/refiloader.efi" \
+        "./refiloader.efi" \
+        "/usr/share/refiloader/refiloader.efi"
+    do
+        if [ -f "$candidate" ]; then
+            EFI_BIN="$candidate"
+            break
+        fi
+    done
+fi
+
+if [ -z "$EFI_BIN" ] || [ ! -f "$EFI_BIN" ]; then
+    echo "error: refiloader.efi not found (pass it as argument or build --release first)" >&2
+    exit 1
+fi
+
+ESP="${ESP%/}"
+
+mkdir -p "$ESP/EFI/refiloader" "$ESP/EFI/BOOT" "$ESP/refi/menu"
+cp "$EFI_BIN" "$ESP/EFI/refiloader/refiloader.efi"
+cp "$EFI_BIN" "$ESP/EFI/BOOT/BOOTX64.EFI"
+
+if [ ! -f "$ESP/refi/rload.conf" ]; then
+    cat <<'EOF' > "$ESP/refi/rload.conf"
+menu is true
+keepcli is false
+menucolor is red
+load /refi/menu is true
+EOF
+fi
+
+ROOT_DEV=$(awk '$2 == "/" { print $1; exit }' /proc/mounts)
+ROOT_UUID=""
+if [ -n "$ROOT_DEV" ] && command -v blkid >/dev/null 2>&1; then
+    ROOT_UUID=$(blkid -s UUID -o value "$ROOT_DEV" 2>/dev/null || true)
+fi
+
+KERNEL_FILE=""
+for k in "$ESP"/vmlinuz*; do
+    if [ -f "$k" ]; then
+        KERNEL_FILE="/${k##*/}"
+        break
+    fi
+done
+
+INITRD_FILE=""
+for i in "$ESP"/initramfs* "$ESP"/initrd*; do
+    if [ -f "$i" ]; then
+        INITRD_FILE="/${i##*/}"
+        break
+    fi
+done
+
+if [ -n "$KERNEL_FILE" ] && [ ! -f "$ESP/refi/menu/linux.conf" ]; then
+    {
+        echo "title is Linux"
+        echo "kernel is $KERNEL_FILE"
+        [ -n "$INITRD_FILE" ] && echo "initrd is $INITRD_FILE"
+        if [ -n "$ROOT_UUID" ]; then
+            echo "cmdline is root=UUID=$ROOT_UUID rw"
+        else
+            echo "cmdline is root=$ROOT_DEV rw"
+        fi
+    } > "$ESP/refi/menu/linux.conf"
+fi
+
+if command -v efibootmgr >/dev/null 2>&1 && command -v lsblk >/dev/null 2>&1; then
+    ESP_DEV=$(awk -v mnt="$ESP" '$2 == mnt { print $1; exit }' /proc/mounts)
+    if [ -n "$ESP_DEV" ]; then
+        PARENT=$(lsblk -no PKNAME "$ESP_DEV" 2>/dev/null || true)
+        PART=$(lsblk -no PARTN "$ESP_DEV" 2>/dev/null || true)
+        if [ -n "$PARENT" ] && [ -n "$PART" ]; then
+            efibootmgr --create \
+                --disk "/dev/$PARENT" \
+                --part "$PART" \
+                --label "refiloader" \
+                --loader '\EFI\refiloader\refiloader.efi' >/dev/null 2>&1 || true
+        fi
+    fi
+fi
+
+echo "refiloader installed to $ESP"
+if [ -z "$KERNEL_FILE" ]; then
+    echo "note: no vmlinuz found in $ESP; copy your kernel/initrd there and create $ESP/refi/menu/<entry>.conf"
+fi
