@@ -57,7 +57,7 @@ The compiled UEFI binary is placed at `target/x86_64-unknown-uefi/release/refilo
 - [x] Interactive `refi:` prompt (`list` and entry lookup by name)
 - [x] Configurable vertical menu (`M`, `Up`/`Down`, `Enter`, `Esc`)
 - [x] Linux EFI stub handoff (`kernel`, `initrd`, `cmdline`)
-- [x] Own interactie editor to edit `menu/*.conf` files.
+- [x] Own interactive editor to edit `menu/*.conf` files.
 
 ## License
 
