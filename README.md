@@ -40,12 +40,14 @@ initrd is /initramfs-linux.img
 cmdline is root=UUID=0000-0000 rw
 ```
 
-## Build & Run (QEMU + OVMF)
+## Build, Run & Install. (QEMU + OVMF)
 
 ```sh
 rustup target add x86_64-unknown-uefi
 cargo fmt
 cargo build --release
+sudo chmod +x refiinstall
+sudo ./refiinstall
 ```
 
 The compiled UEFI binary is placed at `target/x86_64-unknown-uefi/release/refiloader.efi`. With `.cargo/config.toml` pointing `runner` to `./run-qemu.sh`, `cargo run --release` launches it directly in QEMU.
