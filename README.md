@@ -14,7 +14,7 @@ Quick and simple bootloader written in Rust.
 
 Assuming the EFI System Partition (ESP) is mounted at `/boot`, UEFI sees `/boot` as `\`:
 
-### Global config (`/boot/refi/rload.conf`)
+### Global Config (`/boot/refi/rload.conf`)
 
 ```ini
 menu is true
@@ -31,7 +31,7 @@ load mycustomconfigofmenu.conf is false
 | `menucolor is <color>` | `red` (default), `black`, `blue`, `green`, `cyan`, `magenta`, `brown`, `lightgray` | Sets the menu interior background color. |
 | `load <path> is <val>` | `true` \| `false` | Enables or ignores an entry directory or `.conf` file. Relative paths resolve under `\refi\`. |
 
-### Boot entries (`/boot/refi/menu/<name>.conf`)
+### Boot Entries (`/boot/refi/menu/<name>.conf`)
 
 ```ini
 title is Arch Linux
@@ -40,7 +40,7 @@ initrd is /initramfs-linux.img
 cmdline is root=UUID=0000-0000 rw
 ```
 
-## Build, Run & Install. (QEMU + OVMF)
+## Build, Run & Install (QEMU + OVMF)
 
 ```sh
 rustup target add x86_64-unknown-uefi
